@@ -680,6 +680,31 @@ var login = (m = "") => page(`<form method="post" action="/local/login"><h2>Scho
 var redirect = (url, token) => new Response(null, { status: 303, headers: { ...safe, location: url, ...token === void 0 ? {} : { "set-cookie": "__Host-aflive=" + token + "; Path=/; Max-Age=" + (token ? 28800 : 0) + "; Secure; HttpOnly; SameSite=Lax" } } });
 var driveD10_default = { async fetch(req, env) {
   const u = new URL(req.url);
+  if (req.method === "GET" || req.method === "HEAD") {
+    const info = new Map([
+      ["/about", `<h2>School progress and backups</h2>
+<p>Al Falah Islamic School uses Al Falah Quran Track to record Quran memorization progress, manage assessments and share progress with authorized families. School records require a school login.</p>
+<h3>Why Google Drive?</h3><p>The school administrator can connect the school's Google account to save daily or manual backup files for recovery. The app checks the Drive account email and requests access only to files used with this app. Students and families do not need to connect Google Drive.</p>
+<p><a href="/local/login">School sign in</a></p>`],
+      ["/privacy", `<h2>Privacy Policy</h2>
+<p>Al Falah Islamic School operates Al Falah Quran Track. This policy covers the school application and its optional Google Drive backup feature.</p>
+<h3>School records</h3><p>The school uses student details, class assignments, photos where provided, family contact details, learning progress and assessment records to manage school activities and provide progress reports. Access depends on the signed-in user's role. Cloudflare hosts the application, school records and a rolling set of up to seven daily backup dates.</p>
+<h3>Google account and Drive access</h3><p>Only the school administrator connects Drive. The app checks the Google Drive account email against the configured school account. The drive.file permission allows the app to create, view, change or delete files used with this app. The backup feature uploads a new JSON file to the school account and checks the uploaded file ID and size. It does not scan unrelated Drive files.</p>
+<p>Google processes the authorization and stores uploaded backups. Cloudflare processes requests and stores the encrypted refresh token, backup status, latest file ID and timestamps so scheduled uploads can run. The app uses Google data only to provide and maintain this backup feature. It does not sell Google user data, use it for advertising or use it to train AI models. Use and transfer of Google data follow the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<h3>Retention and control</h3><p>In Daily backups, choose Disconnect future copies to remove the stored connection and stop future Drive uploads. You may also revoke permission in <a href="https://myaccount.google.com/connections">Google Account connections</a>. Existing files remain in Drive until removed by the account holder. Delete unwanted files and empty Drive trash to remove them permanently. Disconnecting does not erase school records. Contact the school below for access, correction or deletion requests, including requests about retained copies.</p>`],
+      ["/terms", `<h2>Terms of Service</h2>
+<p>Al Falah Islamic School provides Al Falah Quran Track for authorized school staff and families to manage and review Quran learning progress. Use your assigned account and access only the records you are allowed to see.</p>
+<h3>Protect student information</h3><p>Keep sign-in codes private. Do not share student records or backups with unauthorized people. Report lost access, incorrect records or suspected disclosure to the school promptly.</p>
+<h3>Drive backups</h3><p>Only an authorized administrator may connect the designated school account. Backups contain confidential student and family data. Keep the Drive account secure, review upload status and remove obsolete copies. Uploads depend on valid permission, available storage and service availability. The administrator can disconnect Drive in Daily backups.</p>
+<p>Contact the school for account changes, access issues or help ending use of the service.</p>`]
+    ]).get(u.pathname);
+    if (info) {
+      const response = page(`<section lang="en" style="line-height:1.55">${info}
+<hr><nav><a href="/about">Home</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></nav>
+<p>School support<br><a href="mailto:alfalahschool.mpl@gmail.com">alfalahschool.mpl@gmail.com</a></p></section>`);
+      return req.method === "HEAD" ? new Response(null,{headers:response.headers}) : response;
+    }
+  }
   if (req.method === "GET" && u.pathname === "/school-logo-clear.png") return familytracker_default.fetch(new Request(new URL("/icon-512.png", u)), {});
   if (req.method === "GET" && ["/icon-192.png", "/icon-512.png", "/manifest.webmanifest", "/sw.js"].includes(u.pathname)) return familytracker_default.fetch(req, {});
   if (!["GET", "POST"].includes(req.method) || req.method === "POST" && req.headers.get("origin") !== u.origin) return json2({ error: "Check school address" }, 403);
