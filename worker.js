@@ -669,7 +669,7 @@ var familytracker_default = { async fetch(req, env) {
 // schema.mjs
 var ddl = ["CREATE TABLE admin (singleton INTEGER PRIMARY KEY CHECK(singleton=1), user_id TEXT NOT NULL, email TEXT NOT NULL)", "CREATE TABLE teachers (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE, class TEXT NOT NULL, grp TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, demo INTEGER NOT NULL DEFAULT 0)", "CREATE TABLE students (id TEXT PRIMARY KEY, name TEXT NOT NULL, class TEXT NOT NULL, teacher_id TEXT NOT NULL REFERENCES teachers(id), track TEXT NOT NULL, level TEXT NOT NULL, main REAL NOT NULL, sabki REAL NOT NULL, manzil REAL NOT NULL, active INTEGER NOT NULL DEFAULT 1, demo INTEGER NOT NULL DEFAULT 0)", "CREATE TABLE daily (student_id TEXT NOT NULL REFERENCES students(id), day TEXT NOT NULL, teacher_id TEXT NOT NULL REFERENCES teachers(id), track TEXT NOT NULL, attendance TEXT NOT NULL, lesson TEXT NOT NULL, main_target REAL NOT NULL, main_done REAL NOT NULL, sabki_ref TEXT NOT NULL, sabki_target REAL NOT NULL, sabki_done REAL NOT NULL, manzil_ref TEXT NOT NULL, manzil_target REAL NOT NULL, manzil_done REAL NOT NULL, tajweed REAL NOT NULL, fluency REAL NOT NULL, errors INTEGER NOT NULL, remarks TEXT NOT NULL, completion REAL, score REAL, PRIMARY KEY(student_id,day))", "CREATE INDEX daily_day ON daily(day,teacher_id)", "CREATE TABLE assessments (student_id TEXT NOT NULL REFERENCES students(id), month TEXT NOT NULL, teacher_id TEXT NOT NULL REFERENCES teachers(id), track TEXT NOT NULL, accuracy REAL NOT NULL, tajweed REAL NOT NULL, fluency REAL NOT NULL, progress REAL NOT NULL, sabki REAL NOT NULL, manzil REAL NOT NULL, score REAL NOT NULL, remarks TEXT NOT NULL, PRIMARY KEY(student_id,month))", "CREATE TABLE parent_links (student_id TEXT NOT NULL REFERENCES students(id), email TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', consent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(student_id,email))", "CREATE INDEX parent_links_email ON parent_links(email)", "CREATE TABLE whatsapp_reports (id TEXT PRIMARY KEY, student_id TEXT NOT NULL, parent_email TEXT NOT NULL, from_date TEXT NOT NULL, to_date TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL, provider_id TEXT, UNIQUE(student_id,parent_email,from_date,to_date))"];
 
-// driveworker.mjs
+// drivefix.mjs
 var safe = { "cache-control": "no-store", "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" };
 var json2 = (obj, status = 200) => Response.json(obj, { status, headers: safe });
 var text = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -678,7 +678,7 @@ var hash = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SH
 var page = (body, status = 200) => new Response(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/manifest.webmanifest"><title>AL FALAH QURAN TRACK</title><style>*{box-sizing:border-box}body{background:linear-gradient(140deg,#dce9f7,#f6fafc);font:16px system-ui;color:#173553;min-height:100vh;margin:0;padding:5vh 14px}main{margin:auto;max-width:510px;padding:28px;background:white;border-radius:24px;box-shadow:0 16px 62px #19436b20}header{text-align:center;margin-bottom:25px}h1{font-size:21px;letter-spacing:1px;margin-bottom:4px}small{color:#45657c}input,button,select{display:block;width:100%;padding:13px;margin:7px 0 16px;font:inherit;border:1px solid #c6d5e2;border-radius:10px}button{cursor:pointer;background:#0a508a;color:white;font-weight:600}a{color:#005799}p,code{overflow-wrap:anywhere}code{font-size:18px;color:#065b4e}</style></head><body><main><header><img width="94" src="/school-logo-clear.png"><h1>AL FALAH QURAN TRACK</h1><small>AL FALAH ISLAMIC SCHOOL</small></header>${body}</main></body></html>`, { status, headers: { ...safe, "content-type": "text/html;charset=utf-8" } });
 var login = (m = "") => page(`<form method="post" action="/local/login"><h2>School sign in</h2><p role="alert">${text(m)}</p><label>Email<input name="email" type="email" required autocomplete="username"></label><label>School access code<input name="code" type="password" required autocomplete="current-password"></label><button>Sign in</button></form><small>\u0C38\u0C4D\u0C15\u0C42\u0C32\u0C4D \u0C07\u0C1A\u0C4D\u0C1A\u0C3F\u0C28 \u0C15\u0C4B\u0C21\u0C4D \u0C35\u0C3E\u0C21\u0C02\u0C21\u0C3F. Gmail \u0C2A\u0C3E\u0C38\u0C4D\u200C\u0C35\u0C30\u0C4D\u0C21\u0C4D \u0C07\u0C35\u0C4D\u0C35\u0C35\u0C26\u0C4D\u0C26\u0C41.</small>`);
 var redirect = (url, token) => new Response(null, { status: 303, headers: { ...safe, location: url, ...token === void 0 ? {} : { "set-cookie": "__Host-aflive=" + token + "; Path=/; Max-Age=" + (token ? 28800 : 0) + "; Secure; HttpOnly; SameSite=Lax" } } });
-var driveworker_default = { async fetch(req, env) {
+var drivefix_default = { async fetch(req, env) {
   const u = new URL(req.url);
   if (req.method === "GET" && u.pathname === "/school-logo-clear.png") return familytracker_default.fetch(new Request(new URL("/icon-512.png", u)), {});
   if (req.method === "GET" && ["/icon-192.png", "/icon-512.png", "/manifest.webmanifest", "/sw.js"].includes(u.pathname)) return familytracker_default.fetch(req, {});
@@ -717,7 +717,8 @@ var School = class {
   driveConfig() {
     const { GOOGLE_CLIENT_ID: client_id, GOOGLE_CLIENT_SECRET: client_secret } = this.env;
     if (!client_id || !client_secret) return null;
-    return { client_id, client_secret };
+    const clean = (v) => v.trim().replace(/^"([^"]+)"$/, "$1").trim();
+    return { client_id: clean(client_id), client_secret: clean(client_secret) };
   }
   async tokenBox(value, open = false) {
     const enc = new TextEncoder(), k = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", enc.encode("alfalah-drive-v1:" + this.driveConfig().client_secret)), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
@@ -729,15 +730,25 @@ var School = class {
     return btoa(String.fromCharCode(...iv, ...new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, enc.encode(value)))));
   }
   async googleToken(params) {
-    const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", redirect: "error", body: new URLSearchParams({ ...this.driveConfig(), ...params }) });
-    if (!r.ok) throw Error("auth");
+    const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", redirect: "error", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...this.driveConfig(), ...params }).toString() });
+    if (!r.ok) {
+      const code = (await r.json().catch(() => ({})))?.error;
+      throw Error(["invalid_client", "invalid_grant", "redirect_uri_mismatch", "unauthorized_client", "invalid_request"].includes(code) ? code : "token_error");
+    }
     const data = await r.json();
     if (!data.access_token) throw Error("auth");
     return data;
   }
   async verifyDrive(headers) {
     const about = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", { headers, redirect: "error" });
-    if (!about.ok || (await about.json()).user?.emailAddress?.toLowerCase() !== this.env.OWNER_EMAIL.toLowerCase()) throw Error("account");
+    if (!about.ok) {
+      const why = (await about.json().catch(() => ({})))?.error;
+      const disabled = why?.errors?.some?.((x) => x.reason === "accessNotConfigured") || why?.details?.some?.((x) => x.reason === "SERVICE_DISABLED");
+      throw Error(disabled ? "disabled" : about.status === 403 ? "denied" : "api_error");
+    }
+    const addr = (await about.json()).user?.emailAddress;
+    if (!addr) throw Error("missing_email");
+    if (addr.trim().toLowerCase() !== this.env.OWNER_EMAIL.trim().toLowerCase()) throw Error("account");
   }
   async syncDrive() {
     const row = this.one("SELECT * FROM gdrive WHERE id=1");
@@ -764,7 +775,7 @@ var School = class {
       if (!file.id || Number(file.size) !== latest.bytes) throw Error("size");
       this.all("UPDATE gdrive SET status='Saved',lastok=?,fileid=? WHERE box=?", Date.now(), file.id, row.box);
     } catch (e) {
-      const status = ["auth", "account"].includes(e.message) ? "Reconnect school Google Drive" : "Upload failed. Check Drive space or reconnect.";
+      const status = ["auth", "account", "invalid_grant", "invalid_client"].includes(e.message) ? "Reconnect school Google Drive" : "Upload failed. Check Drive space or reconnect.";
       this.all("UPDATE gdrive SET status=? WHERE box=?", status, row.box);
     } finally {
       this.uploading = false;
@@ -912,6 +923,8 @@ var School = class {
       const cfg = this.driveConfig(), redirect_uri = u.origin + "/drive/callback";
       if (!cfg) return page("Set Google credentials in Cloudflare first.", 400);
       if (p === "/drive/start") {
+        if (!/^\d+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(cfg.client_id)) return page('D01 \xB7 Check GOOGLE_CLIENT_ID. Use the full web client ID. <a href="/backups">Back</a>', 400);
+        if (!cfg.client_secret || cfg.client_secret === cfg.client_id || cfg.client_secret.includes("googleusercontent.com") || /[{}\s"]/.test(cfg.client_secret)) return page('D02 \xB7 Check GOOGLE_CLIENT_SECRET. Use the matching client_secret value only. <a href="/backups">Back</a>', 400);
         const state = key(), params = new URLSearchParams({ client_id: cfg.client_id, redirect_uri, response_type: "code", scope: "https://www.googleapis.com/auth/drive.file", access_type: "offline", prompt: "consent", login_hint: this.env.OWNER_EMAIL, state });
         this.all("INSERT OR REPLACE INTO oauth_once VALUES(1,?,?,?,?)", state, await hash(token), Date.now() + 6e5, u.origin);
         return page("<h2>Connect school account</h2><p>Choose " + text(this.env.OWNER_EMAIL) + '.</p><a href="https://accounts.google.com/o/oauth2/v2/auth?' + text(params.toString()) + '">Continue to Google \u2192</a>');
@@ -920,15 +933,32 @@ var School = class {
         const form = new URLSearchParams(raw), record = this.one("SELECT * FROM oauth_once WHERE id=1");
         if (!record || record.nonce !== form.get("state") || record.expires < Date.now() || record.origin !== u.origin || record.session !== await hash(token)) return page('Session changed or expired. <a href="/backups">Retry</a>', 403);
         this.all("DELETE FROM oauth_once");
+        let stage = "D10 \xB7 Google token exchange unavailable. Start a new connection.";
         try {
+          if (!form.get("code")) throw Error("invalid_grant");
           const data = await this.googleToken({ code: form.get("code"), redirect_uri, grant_type: "authorization_code" });
+          stage = "D20 \xB7 Could not reach Google Drive. Retry later.";
           await this.verifyDrive({ Authorization: "Bearer " + data.access_token });
-          if (!data.refresh_token) throw Error("auth");
+          if (!data.refresh_token) throw Error("offline");
+          stage = "D30 \xB7 Secure storage failed. Check Cloudflare storage and retry.";
           this.all("INSERT OR REPLACE INTO gdrive(id,box,status) VALUES(1,?,'Connected \xB7 Tap Back up now to test')", await this.tokenBox(data.refresh_token));
+          stage = "D31 \xB7 Connected, but scheduling failed. Open Daily backups to retry scheduling.";
           await this.plan();
           return redirect("/backups");
-        } catch {
-          return page('Could not connect. Check the school Google account, OAuth settings and Drive API. <a href="/backups">Retry</a>', 400);
+        } catch (e) {
+          const reasons = /* @__PURE__ */ new Map([
+            ["invalid_client", "D11 \xB7 Google rejected the client credentials. Check GOOGLE_CLIENT_SECRET against the same web client as GOOGLE_CLIENT_ID."],
+            ["invalid_grant", "D12 \xB7 Code rejected or expired. Start again in one tab and confirm once."],
+            ["redirect_uri_mismatch", "D13 \xB7 Check the exact authorized redirect URI in Google Cloud."],
+            ["unauthorized_client", "D14 \xB7 Check that the Google OAuth client is a Web application."],
+            ["invalid_request", "D15 \xB7 Google rejected the token request. Start a new connection."],
+            ["disabled", "D21 \xB7 Enable Google Drive API in the Google Cloud project that owns the client."],
+            ["denied", "D22 \xB7 Drive denied access. Check the Drive file permission and API settings."],
+            ["account", "D23 \xB7 Google account does not match the school owner. Choose the school Gmail."],
+            ["missing_email", "D24 \xB7 Could not verify Drive email. No connection saved."],
+            ["offline", "D25 \xB7 No offline access. Reconnect and review Google consent."]
+          ]);
+          return page("<h2>Google Drive</h2><p>" + text(reasons.get(e.message) || stage) + '</p><p>\u0C38\u0C39\u0C3E\u0C2F\u0C02 \u0C15\u0C4B\u0C38\u0C02 D \u0C15\u0C4B\u0C21\u0C4D \u0C2E\u0C3E\u0C24\u0C4D\u0C30\u0C2E\u0C47 \u0C2A\u0C02\u0C2A\u0C02\u0C21\u0C3F.</p><a href="/backups">Daily backups</a>', 400);
         }
       }
       return json2({}, 404);
@@ -1455,5 +1485,5 @@ $('save').onclick=async()=>{
 `;
 export {
   School,
-  driveworker_default as default
+  drivefix_default as default
 };
